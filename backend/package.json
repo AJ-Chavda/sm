@@ -1,0 +1,37 @@
+{
+  "name": "swachhta-marshal-api",
+  "version": "1.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Swachhta Marshal API: marshal phone app + state office dashboard",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "start": "node dist/server.js",
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p . --noEmit",
+    "test": "tsx --test test/api.test.ts",
+    "seed-demo": "tsx tools/seed-demo.ts",
+    "import-toilets": "tsx tools/import-toilets.ts",
+    "sso-token": "tsx tools/make-sso-token.ts"
+  },
+  "dependencies": {
+    "better-sqlite3": "^12.11.1",
+    "exceljs": "^4.4.0",
+    "express": "^5.3.0",
+    "jsonwebtoken": "^9.0.3",
+    "multer": "^2.5.0"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/express": "^5.0.6",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/multer": "^2.3.0",
+    "@types/node": "^20.19.43",
+    "jpeg-js": "^0.4.4",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  }
+}

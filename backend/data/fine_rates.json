@@ -1,0 +1,77 @@
+{
+  "note": "Offence list. No amount limits: the marshal enters any amount from 0 (state office decision, 2026-12-09). The state office can edit the list in the dashboard (Fines -> Offences).",
+  "rates": [
+    {
+      "code": "littering",
+      "name": "Littering in public place",
+      "min": 0,
+      "max": 0
+    },
+    {
+      "code": "spitting",
+      "name": "Spitting in public place",
+      "min": 0,
+      "max": 0
+    },
+    {
+      "code": "open_urination",
+      "name": "Open urination / defecation",
+      "min": 0,
+      "max": 0
+    },
+    {
+      "code": "no_segregation",
+      "name": "Not segregating waste at source",
+      "min": 0,
+      "max": 0
+    },
+    {
+      "code": "burning",
+      "name": "Burning waste in open",
+      "min": 0,
+      "max": 0
+    },
+    {
+      "code": "dumping",
+      "name": "Dumping waste on road / open plot / drain",
+      "min": 0,
+      "max": 0
+    },
+    {
+      "code": "plastic",
+      "name": "Banned single-use plastic (use / sale / storage)",
+      "min": 0,
+      "max": 0
+    },
+    {
+      "code": "no_dustbin",
+      "name": "Shop / vendor without dustbin",
+      "min": 0,
+      "max": 0
+    },
+    {
+      "code": "bwg",
+      "name": "Bulk waste generator: no on-site processing",
+      "min": 0,
+      "max": 0
+    },
+    {
+      "code": "cnd",
+      "name": "Construction & demolition waste on road",
+      "min": 0,
+      "max": 0
+    },
+    {
+      "code": "unauth_handover",
+      "name": "Waste not given to authorised collector",
+      "min": 0,
+      "max": 0
+    },
+    {
+      "code": "other",
+      "name": "Other (write details in remark)",
+      "min": 0,
+      "max": 0
+    }
+  ]
+}
