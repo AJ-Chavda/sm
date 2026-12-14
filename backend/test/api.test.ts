@@ -7,13 +7,11 @@ import path from 'node:path'
 import { after, before, test } from 'node:test'
 import type { AddressInfo } from 'node:net'
 import jpegJs from 'jpeg-js'
-import jwt from 'jsonwebtoken'
 
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'sm-test-'))
 Object.assign(process.env, { DEV_LOGIN: '1', DB_PATH: path.join(TMP, 't.db'), PHOTO_DIR: path.join(TMP, 'p'), FRONTEND_DIR: path.join(TMP, 'none'),
   PORTAL_URL: '', CACHE_DIR: path.join(TMP, 'cache') })
 // settings are read when the modules load, so they are imported after the environment is set
-const { SSO_AUDIENCE, SSO_ISSUER, SSO_SECRET } = await import('../src/config.js')
 const { GVPS_BY_ULB, ULBS, hav, inside } = await import('../src/geo.js')
 const { createApp } = await import('../src/app.js')
 const portal = await import('../src/portal.js')
@@ -39,12 +37,6 @@ function jpeg(w = 800, h = 600): Buffer {
   return jpegJs.encode({ data, width: w, height: h }, 80).data
 }
 
-function portalToken(over: Record<string, unknown> = {}) {
-  const now = Math.floor(Date.now() / 1000)
-  return jwt.sign({ iss: SSO_ISSUER, aud: SSO_AUDIENCE, sub: 'u1', name: 'Ramesh Patel', role: 'sm', ulb_code: ULB,
-    iat: now, exp: now + 120, jti: crypto.randomUUID(), ...over }, SSO_SECRET, { algorithm: 'HS256' })
-}
-
 interface Res { status: number; body: any; buf: Buffer }
 async function call(method: string, p: string, o: { tok?: string; json?: unknown; form?: Record<string, unknown>; files?: Record<string, Buffer> } = {}): Promise<Res> {
   const headers: Record<string, string> = o.tok ? { Authorization: `Bearer ${o.tok}` } : {}
@@ -64,24 +56,25 @@ async function call(method: string, p: string, o: { tok?: string; json?: unknown
 }
 const get = (p: string, tok?: string) => call('GET', p, { tok })
 const post = (p: string, json: unknown, tok?: string) => call('POST', p, { json, tok })
-const sso = async (over: Record<string, unknown> = {}) => (await post('/api/auth/sso', { token: portalToken(over) })).body.token as string
+const login = async (ulb: string | null = ULB) => (await post('/api/auth/login', ulb ? { role: 'sm', ulb_code: ulb } : { role: 'state_admin' })).body.token as string
 
-test('SSO rules', async () => {
-  const t = portalToken()
-  const r = await post('/api/auth/sso', { token: t })
+test('login by choosing a ULB', async () => {
+  const r = await post('/api/auth/login', { role: 'sm', ulb_code: ULB })
   assert.equal(r.status, 200)
-  assert.equal(r.body.user.ulb_name, 'Bhuj')
-  assert.equal((await post('/api/auth/sso', { token: t })).status, 401, 'same link must not work twice')
-  assert.equal((await post('/api/auth/sso', { token: portalToken({ exp: Math.floor(Date.now() / 1000) - 5 }) })).status, 401)
-  assert.equal((await post('/api/auth/sso', { token: jwt.sign({ sub: 'x' }, 'wrong-secret') })).status, 401)
-  assert.equal((await post('/api/auth/sso', { token: portalToken({ ulb_code: '000000' }) })).status, 403)
-  assert.equal((await post('/api/auth/sso', { token: portalToken({ role: 'sfs' }) })).status, 403)
+  assert.equal(r.body.user.ulb_name, 'Bhuj'); assert.equal(r.body.user.id, 'sm-' + ULB)
+  assert.equal((await post('/api/auth/login', { role: 'sm', ulb_code: '000000' })).status, 422)
+  assert.equal((await post('/api/auth/login', { role: 'sm' })).status, 422)
+  assert.equal((await post('/api/auth/login', { role: 'sfs' })).status, 422)
+  assert.equal((await post('/api/auth/login', { role: 'state_admin' })).body.user.role, 'state_admin')
+  const ulbs = (await get('/api/ulbs')).body as any[]
+  assert.ok(ulbs.length > 100 && ulbs.some(u => u.code === ULB))
   assert.equal((await get('/api/me')).status, 401)
+  assert.equal((await get('/api/me', 'not-a-token')).status, 401)
 })
 
 test('marshal day and dashboard', async () => {
-  const sm = await sso({ sub: 'sm-bhuj' })
-  const adm = await sso({ sub: 'st1', role: 'state_admin', ulb_code: null, name: 'State' })
+  const sm = await login()
+  const adm = await login(null)
   assert.equal((await get('/api/admin/day', sm)).status, 403, 'marshal cannot open the dashboard')
   assert.equal((await get('/api/sm/today', adm)).status, 403)
 
@@ -134,7 +127,7 @@ test('marshal day and dashboard', async () => {
   assert.deepEqual([k.fine, k.fines, k.violations, k.gvps_garbage], [100, 1, 1, 1])
   assert.equal(k.plastic_kg, 2.5, 'inspection kg; the seized-kg fine was rejected')
   const row = day.ulbs.find((x: any) => x.code === ULB)
-  assert.equal(row.status, 'completed'); assert.equal(row.marshal.name, 'Ramesh Patel')
+  assert.equal(row.status, 'completed'); assert.equal(row.marshal.name, 'Marshal · Bhuj')
   assert.equal(day.ulbs.find((x: any) => x.code !== ULB).status, 'no_marshal')
 
   const det = (await get(`/api/admin/ulb/${ULB}`, adm)).body
@@ -225,7 +218,7 @@ test('fallbacks: cleaned GVPs, then random points', async () => {
     return gs.length && !gs.some(g => g.status === 'P') && gs.filter(g => g.status === 'C').length >= 2
   })!
   const nc = Math.min(5, GVPS_BY_ULB.get(code)!.filter(g => g.status === 'C').length)
-  let tok = await sso({ sub: 'sm-c', ulb_code: code })
+  let tok = await login(code)
   const kinds = ((await get('/api/sm/today', tok)).body.assignments as any[]).filter(x => x.kind !== 'toilet').map(x => x.kind)
   assert.deepEqual(kinds, [...Array(nc).fill('gvp_cleaned'), ...Array(5 - nc).fill('point')])
   // a ULB with no GVPs at all gets random points inside its boundary
@@ -233,19 +226,13 @@ test('fallbacks: cleaned GVPs, then random points', async () => {
   const saved = GVPS_BY_ULB.get(code2)
   GVPS_BY_ULB.delete(code2)
   try {
-    tok = await sso({ sub: 'sm-x', ulb_code: code2 })
+    tok = await login(code2)
     const a = ((await get('/api/sm/today', tok)).body.assignments as any[]).filter(x => x.kind !== 'toilet')
     assert.deepEqual(a.map(x => x.kind), Array(5).fill('point'))
     assert.ok(a.every(x => inside(ULBS.get(code2)!, x.lat, x.lng)))
   } finally {
     if (saved) GVPS_BY_ULB.set(code2, saved)
   }
-})
-
-test('dev login', async () => {
-  const r = await post('/api/dev/login', { role: 'sm', ulb_code: ULB })
-  assert.equal(r.status, 200); assert.equal(r.body.user.role, 'sm')
-  assert.equal((await post('/api/dev/login', { role: 'sm', ulb_code: '000000' })).status, 422)
 })
 
 test('portal path: fetched over HTTP, then the saved copy when the portal is down', async () => {
@@ -295,9 +282,9 @@ test('migrates a v1 database', () => {
 })
 
 test('session survives a missing user row (start duty was a 500 FOREIGN KEY error)', async () => {
-  const tok = await sso({ sub: 'sm-gone', ulb_code: '802444' })
-  db.run("DELETE FROM users WHERE id='sm-gone'")
-  auth.known.delete('sm-gone')
+  const tok = await login('802444')
+  db.run("DELETE FROM users WHERE id='sm-802444'")
+  auth.known.delete('sm-802444')
   const r = await post('/api/sm/duty/start', { lat: 23.11, lng: 70.03, acc: 6 }, tok)
   assert.equal(r.status, 200, JSON.stringify(r.body))
 })

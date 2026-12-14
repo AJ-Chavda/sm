@@ -43,13 +43,12 @@ textarea { resize: vertical; }
 .tag.wait { background: #fff3dc; color: var(--warn); }
 .toast { position: fixed; left: 50%; bottom: calc(80px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: #1b232c; color: #fff; padding: 12px 18px; border-radius: 12px; z-index: 500; max-width: calc(100% - 32px); box-shadow: var(--shadow); }
 
-/* ---------- gate pages (SSO, signed out, dev login) ---------- */
+/* ---------- gate pages (login) ---------- */
 .gate { max-width: 420px; margin: 12vh auto; padding: 24px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .gate h1 { font-size: 22px; }
 .gate select { text-align: left; }
 .sm-brand { font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; opacity: .85; }
 .gate .sm-brand { color: var(--brand); }
-.devflag { background: #fff3dc; color: var(--warn); font-weight: 800; font-size: 12px; padding: 6px 10px; border-radius: 8px; }
 
 /* ---------- marshal app ---------- */
 .sm { max-width: 640px; margin: 0 auto; min-height: 100vh; padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
@@ -57,6 +56,7 @@ textarea { resize: vertical; }
 .sm-top h1 { font-size: 24px; margin-top: 4px; }
 .sm-sub { opacity: .85; font-size: 14px; }
 .sm-sync { position: absolute; right: 14px; top: calc(env(safe-area-inset-top) + 12px); display: flex; gap: 6px; align-items: center; font-size: 12px; font-weight: 700; background: #ffffff22; padding: 4px 10px; border-radius: 999px; }
+.sm-out { position: absolute; right: 14px; bottom: 14px; background: #ffffff22; color: #fff; border: 0; border-radius: 999px; padding: 6px 8px; display: flex; cursor: pointer; }
 .sm-sync.wait { background: #fbb315; color: #0b0b0b; }
 .sm-alert { background: var(--bad); color: #fff; padding: 10px 16px; font-weight: 700; display: flex; gap: 8px; align-items: center; position: sticky; top: 0; z-index: 20; animation: pulse 1s 3; }
 @keyframes pulse { 50% { opacity: .75; } }

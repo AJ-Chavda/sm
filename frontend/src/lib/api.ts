@@ -1,6 +1,6 @@
 import type { User } from './types'
 
-/** Session from /api/auth/sso, kept in this browser until it expires. */
+/** Session from /api/auth/login, kept in this browser until it expires. */
 export interface Session { token: string; expires: number; user: User }
 const KEY = 'smSession'
 

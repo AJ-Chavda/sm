@@ -14,8 +14,7 @@
     "typecheck": "tsc -p . --noEmit",
     "test": "tsx --test test/api.test.ts",
     "seed-demo": "tsx tools/seed-demo.ts",
-    "import-toilets": "tsx tools/import-toilets.ts",
-    "sso-token": "tsx tools/make-sso-token.ts"
+    "import-toilets": "tsx tools/import-toilets.ts"
   },
   "dependencies": {
     "better-sqlite3": "^12.11.1",

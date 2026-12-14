@@ -1,57 +1,34 @@
-/** Single sign-on from the existing portal, and this app's own session tokens.
+/** Sign-in and this app's session tokens.
  *
- *  The portal (where marshals already have an id and password) signs a short-lived JWT and redirects the browser to
- *  https://<this app>/sso#token=<JWT>. See docs/SSO.md for the exact contract. */
-import crypto from 'node:crypto'
+ *  There is no password and no portal link: on the login page the user picks the state office or a ULB, and gets a
+ *  session for that role. Anyone who can open the app can sign in as any ULB, so run it only where that is acceptable. */
 import type { RequestHandler } from 'express'
 import jwt from 'jsonwebtoken'
-import { DEV_LOGIN, SESSION_HOURS, SESSION_SECRET, SSO_AUDIENCE, SSO_ISSUER, SSO_MAX_AGE_S, SSO_SECRET, nowIso } from './config.js'
+import { SESSION_HOURS, SESSION_SECRET, nowIso } from './config.js'
 import * as db from './db.js'
 import { ULBS } from './geo.js'
 import { fail } from './http.js'
 
 export type Role = 'sm' | 'state_admin'
 export interface User { id: string; role: Role; ulb_code: string | null; name: string | null }
-export interface Claims { sub: string; name: string; role: string; ulb_code?: string | null; mobile?: string | null; iat: number; exp: number; jti: string }
 
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
   namespace Express { interface Request { user?: User } }
 }
 
-/** Check the portal's token and return its claims. Throws 401/403 with a plain reason on any problem. */
-export function verifySso(token: string): Claims {
-  let c: Claims
-  try {
-    c = jwt.verify(token, SSO_SECRET, { algorithms: ['HS256'], audience: SSO_AUDIENCE, issuer: SSO_ISSUER }) as Claims
-  } catch (e) {
-    if (e instanceof jwt.TokenExpiredError) fail(401, 'Login link has expired. Open the app again from the portal.')
-    return fail(401, `Login link is not valid (${(e as Error).message}).`)
-  }
-  for (const k of ['sub', 'role', 'iat', 'exp', 'jti', 'name'] as const) {
-    if (c[k] === undefined || c[k] === null) fail(401, `Login link is not valid (missing "${k}").`)
-  }
-  if (c.exp - c.iat > SSO_MAX_AGE_S + 5) fail(401, 'Login link is valid for too long; the portal must use at most 5 minutes.')
-  if (c.role !== 'sm' && c.role !== 'state_admin') fail(403, `Role "${c.role}" cannot use this app.`)
-  if (c.role === 'sm' && !ULBS.has(String(c.ulb_code))) fail(403, `ULB code "${c.ulb_code}" is not known to this app.`)
-  return c
-}
-
-/** Store the user, burn the token id, and return a session token for the app. */
-export function loginFromClaims(c: Claims, oneTime = true) {
-  const sub = String(c.sub), ulb = c.role === 'sm' ? String(c.ulb_code) : null
-  db.tx(() => {
-    if (oneTime) {
-      if (db.one('SELECT 1 FROM sso_used WHERE jti=?', c.jti)) fail(401, 'This login link was already used. Open the app again from the portal.')
-      db.run('INSERT INTO sso_used(jti, used_at) VALUES (?,?)', c.jti, nowIso())
-    }
-    db.run(`INSERT INTO users(id, name, role, ulb_code, mobile, last_login) VALUES (?,?,?,?,?,?)
-            ON CONFLICT(id) DO UPDATE SET name=excluded.name, role=excluded.role, ulb_code=excluded.ulb_code,
-            mobile=excluded.mobile, last_login=excluded.last_login`,
-      sub, c.name, c.role, ulb, c.mobile ?? null, nowIso())
-  })
-  known.add(sub)
-  return sessionFor(sub, c.role as Role, ulb, c.name)
+/** Sign in as the marshal of a ULB (one account per ULB) or as the state office. */
+export function login(role: Role, ulbCode: string | null) {
+  if (role !== 'sm' && role !== 'state_admin') fail(422, 'Choose marshal or state office.')
+  const ulb = role === 'sm' ? String(ulbCode ?? '') : null
+  if (ulb !== null && !ULBS.has(ulb)) fail(422, 'Choose a ULB from the list.')
+  const id = ulb ? `sm-${ulb}` : 'state'
+  const name = ulb ? `Marshal · ${ULBS.get(ulb)!.n}` : 'State Office'
+  db.run(`INSERT INTO users(id, name, role, ulb_code, mobile, last_login) VALUES (?,?,?,?,NULL,?)
+          ON CONFLICT(id) DO UPDATE SET name=excluded.name, role=excluded.role, ulb_code=excluded.ulb_code, last_login=excluded.last_login`,
+    id, name, role, ulb, nowIso())
+  known.add(id)
+  return sessionFor(id, role, ulb, name)
 }
 
 export function sessionFor(uid: string, role: Role, ulb: string | null, name: string) {
@@ -78,7 +55,7 @@ export const signedIn: RequestHandler = (req, _res, next) => {
   try {
     s = jwt.verify(h.slice(7), SESSION_SECRET, { algorithms: ['HS256'] }) as typeof s
   } catch (e) {
-    if (e instanceof jwt.TokenExpiredError) fail(401, 'Session expired. Open the app again from the portal.')
+    if (e instanceof jwt.TokenExpiredError) fail(401, 'Session expired. Please sign in again.')
     return fail(401, 'Not signed in.')
   }
   req.user = { id: s.sub, role: s.role, ulb_code: s.ulb ?? null, name: s.name ?? null }
@@ -91,11 +68,3 @@ const role = (r: Role, msg: string): RequestHandler => (req, res, next) =>
 
 export const marshal = role('sm', 'Only Swachhta Marshals can do this.')
 export const stateAdmin = role('state_admin', 'State office access only.')
-
-/** Development only: make a token exactly like the portal would. Used by /api/dev/login and tools/make-sso-token.ts. */
-export function devToken(role: Role, ulbCode: string | null, name: string): string {
-  if (!DEV_LOGIN) fail(404)
-  const now = Math.floor(Date.now() / 1000)
-  return jwt.sign({ iss: SSO_ISSUER, aud: SSO_AUDIENCE, sub: `dev-${role}-${ulbCode || 'state'}`, name, role, ulb_code: ulbCode,
-    iat: now, exp: now + 120, jti: crypto.randomUUID().replace(/-/g, '') }, SSO_SECRET, { algorithm: 'HS256' })
-}

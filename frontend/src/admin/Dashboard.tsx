@@ -105,7 +105,7 @@ export default function Dashboard() {
         <div className="dt-right">
           {view === 'day' && updated && <span className="note">{isToday ? `Live · updated ${updated}` : `Report for ${new Date(date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}`}</span>}
           {view === 'day' && <button className="btn ghost sm" onClick={exportXlsx}><Icon n="download" size={16} /> Excel</button>}
-          <button className="iconbtn" title={`Signed in as ${me.name}. Sign out`} onClick={() => { clearSession(); location.href = '/' }}><Icon n="logout" /></button>
+          <button className="iconbtn" title={`Signed in as ${me.name}. Sign out`} onClick={() => { clearSession(); location.href = '/login' }}><Icon n="logout" /></button>
         </div>
       </header>
 

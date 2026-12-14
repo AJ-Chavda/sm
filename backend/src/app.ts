@@ -4,8 +4,8 @@ import path from 'node:path'
 import express from 'express'
 import * as admin from './admin.js'
 import type { Role } from './auth.js'
-import { devToken, loginFromClaims, signedIn, stateAdmin, verifySso } from './auth.js'
-import { DEV_LOGIN, FRONTEND_DIR, GVP_RADIUS_M, GVPS_PER_DAY, NEED_ACC_M, PHOTO_DIR, TOILETS_PER_DAY } from './config.js'
+import { login, signedIn, stateAdmin } from './auth.js'
+import { FRONTEND_DIR, GVP_RADIUS_M, GVPS_PER_DAY, NEED_ACC_M, PHOTO_DIR, TOILETS_PER_DAY } from './config.js'
 import * as db from './db.js'
 import * as fines from './fines.js'
 import { ULBS } from './geo.js'
@@ -23,8 +23,17 @@ export function createApp() {
   const api = express.Router()
 
   // ---------------------------------------------------------------- auth
-  /** Exchange the portal's SSO token for an app session */
-  api.post('/auth/sso', (req, res) => { res.json(loginFromClaims(verifySso(str(req.body, 'token', { required: true })))) })
+  /** Sign in by choosing the state office or a ULB (no password) */
+  api.post('/auth/login', (req, res) => {
+    const role = str(req.body, 'role', { required: true, pattern: /^(sm|state_admin)$/ }) as Role
+    res.json(login(role, role === 'sm' ? str(req.body, 'ulb_code', { required: true }) : null))
+  })
+
+  /** ULB list for the login page */
+  api.get('/ulbs', async (_req, res) => {
+    const m = await portal.ulbMaster()
+    res.json([...m].filter(([code]) => ULBS.has(code)).map(([code, u]) => ({ code, name: u.name, district: u.district })).sort((x, y) => x.name.localeCompare(y.name)))
+  })
 
   api.get('/me', signedIn, async (req, res) => {
     const u = req.user!, m = await portal.ulbMaster()
@@ -33,23 +42,7 @@ export function createApp() {
 
   /** Public settings the app needs before login */
   api.get('/config', (_req, res) => {
-    res.json({ dev_login: DEV_LOGIN, gvps_per_day: GVPS_PER_DAY, toilets_per_day: TOILETS_PER_DAY, gvp_radius_m: GVP_RADIUS_M, need_acc_m: NEED_ACC_M })
-  })
-
-  /** DEV ONLY (DEV_LOGIN=1): sign in as any marshal or the state office */
-  api.post('/dev/login', (req, res) => {
-    if (!DEV_LOGIN) fail(404)
-    const role = str(req.body, 'role', { required: true, pattern: /^(sm|state_admin)$/ }) as Role
-    const ulb = role === 'sm' ? str(req.body, 'ulb_code', { required: true }) : null
-    if (ulb && !ULBS.has(ulb)) fail(422, 'Unknown ULB.')
-    const name = role === 'state_admin' ? 'State Office (demo)' : `Marshal · ${ULBS.get(ulb!)!.n}`
-    res.json(loginFromClaims(verifySso(devToken(role, ulb, name))))
-  })
-
-  api.get('/dev/ulbs', async (_req, res) => {
-    if (!DEV_LOGIN) fail(404)
-    const m = await portal.ulbMaster()
-    res.json([...m].map(([code, u]) => ({ code, name: u.name, district: u.district })).sort((a, b) => a.name.localeCompare(b.name)))
+    res.json({ gvps_per_day: GVPS_PER_DAY, toilets_per_day: TOILETS_PER_DAY, gvp_radius_m: GVP_RADIUS_M, need_acc_m: NEED_ACC_M })
   })
 
   // ---------------------------------------------------------------- shared

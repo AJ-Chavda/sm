@@ -20,7 +20,6 @@ CREATE TABLE IF NOT EXISTS users (
 );
 
 -- SSO tokens already used (one-time use: stops a copied link being replayed)
-CREATE TABLE IF NOT EXISTS sso_used (jti TEXT PRIMARY KEY, used_at TEXT NOT NULL);
 
 -- one duty per marshal per day: start and stop
 CREATE TABLE IF NOT EXISTS duties (

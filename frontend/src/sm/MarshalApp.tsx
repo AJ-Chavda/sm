@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { api, apiForm, ApiError, getSession, photoUrl } from '../lib/api'
+import { api, apiForm, ApiError, clearSession, getSession, photoUrl } from '../lib/api'
 import { isToilet, PAYMENT, TOILET_TYPE, type Assignment, type CheckStatus, type Duty, type Fine, type FineRate, type Inspection, type Places, type Today, type Ulb } from '../lib/types'
 import { bearing, compass, edgeDist, fmtD, fmtDur, hav, hhmm, inside, rs } from '../lib/geo'
 import { enqueue, onQueue, pending } from '../lib/queue'
@@ -266,6 +266,10 @@ export default function MarshalApp() {
         <div className={'sm-sync' + (queued ? ' wait' : '')} title={queued ? `${queued} waiting to upload` : 'All uploaded'}>
           <Icon n={navigator.onLine ? 'cloud' : 'cloudoff'} size={16} />{queued ? `${queued} to upload` : 'Synced'}
         </div>
+        <button className="sm-out" title="Sign out / change ULB" onClick={async () => {
+          if (queued) { await ask({ title: 'Wait for upload', body: `${queued} item(s) are still waiting to upload. Connect to the internet and wait till it shows Synced, then sign out.`, cancel: null }); return }
+          if (await ask({ title: 'Sign out?', body: 'You can sign in again with any ULB.', ok: 'Sign out' })) { clearSession(); location.href = '/login' }
+        }}><Icon n="logout" size={16} /></button>
       </header>
 
       {outside && onDuty && <div className="sm-alert" role="alert"><Icon n="warn" size={18} /> You are outside the {outside.ulb} limit · {fmtD(outside.d)}</div>}

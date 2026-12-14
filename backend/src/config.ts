@@ -13,17 +13,11 @@ const num = (name: string, def: number) => {
   return v
 }
 
-// Shared secret the portal uses to sign SSO tokens (HS256). Must be set in production.
-export const SSO_SECRET = env('SSO_SECRET', 'dev-sso-secret-change-me')
-export const SSO_ISSUER = env('SSO_ISSUER', 'swachhta-portal')          // expected "iss" claim
-export const SSO_AUDIENCE = env('SSO_AUDIENCE', 'swachhta-marshal-app')  // expected "aud" claim
-export const SSO_MAX_AGE_S = num('SSO_MAX_AGE_S', 300)                  // a portal token is valid for at most 5 minutes
-
-// Signs this app's own session tokens. Must be set (and different from SSO_SECRET) in production.
+// Signs this app's own session tokens. Must be set to a long random value in production.
 export const SESSION_SECRET = env('SESSION_SECRET', 'dev-session-secret-change-me')
 export const SESSION_HOURS = num('SESSION_HOURS', 14)
 
-// Development login page (/dev-login): sign in as any ULB's marshal or as state admin. NEVER enable in production.
+// Development only: turns on the stand-in portal at /mock-portal (see portal.ts). Keep off in production.
 export const DEV_LOGIN = env('DEV_LOGIN', '0') === '1'
 
 export const HOST = env('HOST', '127.0.0.1')
